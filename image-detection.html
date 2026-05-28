@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图像识别 - 车辆与建筑物检测</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.2/dist/coco-ssd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: white;
+            font-size: 28px;
+            margin-bottom: 8px;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .header p {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 14px;
+        }
+
+        .upload-section {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            margin-bottom: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .upload-area {
+            border: 3px dashed #ddd;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #fafafa;
+        }
+
+        .upload-area:hover {
+            border-color: #667eea;
+            background: #f0f4ff;
+        }
+
+        .upload-area.dragover {
+            border-color: #667eea;
+            background: #e8f0fe;
+            transform: scale(1.02);
+        }
+
+        .upload-area .icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+            color: #667eea;
+        }
+
+        .upload-area h3 {
+            color: #333;
+            font-size: 18px;
+            margin-bottom: 8px;
+        }
+
+        .upload-area p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .upload-area input {
+            display: none;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 15px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .preview-section {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            display: none;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .preview-section.show {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .preview-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .preview-controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .preview-controls .btn {
+            margin: 0;
+            padding: 8px 16px;
+            font-size: 14px;
+        }
+
+        .preview-controls .btn.active {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+        }
+
+        .preview-controls .btn.secondary {
+            background: linear-gradient(135deg, #95a5a6 0%, #7f8c8d 100%);
+        }
+
+        .raw-preview-container {
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .raw-preview-container.show {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .raw-preview-container h3 {
+            color: #333;
+            font-size: 16px;
+            margin-bottom: 12px;
+        }
+
+        .raw-preview-container .preview-image-wrapper {
+            border-radius: 12px;
+            overflow: hidden;
+            background: #f5f5f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            max-height: 400px;
+        }
+
+        .raw-preview-container img {
+            max-width: 100%;
+            max-height: 400px;
+            object-fit: contain;
+        }
+
+        .preview-header h2 {
+            color: #333;
+            font-size: 20px;
+        }
+
+        .detection-info {
+            display: flex;
+            gap: 20px;
+        }
+
+        .info-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .info-item .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .info-item .dot.car {
+            background: #e74c3c;
+        }
+
+        .info-item .dot.building {
+            background: #f1c40f;
+        }
+
+        .info-item span {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .canvas-container {
+            position: relative;
+            max-width: 100%;
+            overflow: hidden;
+            border-radius: 12px;
+            background: #f5f5f5;
+        }
+
+        .canvas-container canvas {
+            display: block;
+            max-width: 100%;
+            height: auto;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+
+        .loading .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        .loading p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .result-section {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+        }
+
+        .result-section h3 {
+            color: #333;
+            font-size: 16px;
+            margin-bottom: 15px;
+        }
+
+        .detection-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 12px;
+        }
+
+        .detection-item {
+            padding: 12px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .detection-item .label {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            color: white;
+        }
+
+        .detection-item .label.car {
+            background: #e74c3c;
+        }
+
+        .detection-item .label.building {
+            background: #f1c40f;
+            color: #333;
+        }
+
+        .detection-item .label.other {
+            background: #95a5a6;
+        }
+
+        .detection-item .confidence {
+            margin-left: auto;
+            font-size: 13px;
+            color: #666;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .model-status {
+            text-align: center;
+            margin-bottom: 20px;
+            padding: 10px;
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 8px;
+            color: #667eea;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚗 图像识别</h1>
+            <p>上传图片，自动识别车辆和建筑物并标注</p>
+        </div>
+
+        <div class="model-status" id="modelStatus">
+            📦 正在加载识别模型...
+        </div>
+
+        <div class="upload-section">
+            <div class="upload-area" id="uploadArea">
+                <div class="icon">📷</div>
+                <h3>点击或拖拽上传图片</h3>
+                <p>支持 JPG、PNG、WebP 格式，最大 10MB</p>
+                <input type="file" id="fileInput" accept="image/*">
+                <button class="btn" id="uploadBtn">选择图片</button>
+            </div>
+        </div>
+
+        <div class="preview-section show" id="previewSection">
+            <div class="preview-header">
+                <h2>识别结果</h2>
+                <div class="preview-controls">
+                    <button class="btn active" id="showResultBtn">标注结果</button>
+                    <button class="btn secondary" id="showRawBtn">原始图片</button>
+                </div>
+                <div class="detection-info">
+                    <div class="info-item">
+                        <div class="dot car"></div>
+                        <span>车辆</span>
+                    </div>
+                    <div class="info-item">
+                        <div class="dot building"></div>
+                        <span>建筑物</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="raw-preview-container" id="rawPreviewContainer">
+                <h3>📷 原始图片预览</h3>
+                <div class="preview-image-wrapper">
+                    <img id="rawPreviewImage" src="" alt="原始图片">
+                </div>
+            </div>
+            
+            <div class="canvas-container" id="canvasContainer">
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <p>正在分析图片...</p>
+                </div>
+            </div>
+
+            <div class="result-section" id="resultSection">
+                <h3>识别目标列表</h3>
+                <div class="detection-list" id="detectionList"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let model = null;
+        let currentImageData = null;
+        let originalImageSrc = null;
+        const VEHICLE_CLASSES = ['car', 'truck', 'bus', 'motorcycle', 'bicycle'];
+        const BUILDING_CLASSES = ['building'];
+
+        async function loadModel() {
+            try {
+                const status = document.getElementById('modelStatus');
+                status.textContent = '📦 正在加载识别模型...';
+                model = await cocoSsd.load();
+                status.textContent = '✅ 模型加载完成，可以开始识别';
+                status.style.background = 'rgba(46, 204, 113, 0.1)';
+                status.style.color = '#2ecc71';
+            } catch (error) {
+                console.error('模型加载失败:', error);
+                document.getElementById('modelStatus').textContent = '❌ 模型加载失败，请刷新页面重试';
+            }
+        }
+
+        function handleFileSelect(event) {
+            const file = event.target.files?.[0] || event.dataTransfer?.files?.[0];
+            if (!file) return;
+
+            if (!file.type.startsWith('image/')) {
+                alert('请上传图片文件');
+                return;
+            }
+
+            if (file.size > 10 * 1024 * 1024) {
+                alert('图片大小不能超过 10MB');
+                return;
+            }
+
+            previewImage(file);
+        }
+
+        async function previewImage(file) {
+            const previewSection = document.getElementById('previewSection');
+            const canvasContainer = document.getElementById('canvasContainer');
+            const loading = document.getElementById('loading');
+            const detectionList = document.getElementById('detectionList');
+            const rawPreviewContainer = document.getElementById('rawPreviewContainer');
+            const rawPreviewImage = document.getElementById('rawPreviewImage');
+            const showResultBtn = document.getElementById('showResultBtn');
+            const showRawBtn = document.getElementById('showRawBtn');
+
+            previewSection.classList.add('show');
+            rawPreviewContainer.classList.remove('show');
+            canvasContainer.style.display = 'block';
+            
+            showResultBtn.classList.add('active');
+            showResultBtn.classList.remove('secondary');
+            showRawBtn.classList.remove('active');
+            showRawBtn.classList.add('secondary');
+
+            canvasContainer.innerHTML = `
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <p>正在分析图片...</p>
+                </div>
+            `;
+            detectionList.innerHTML = '';
+
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                originalImageSrc = e.target.result;
+                rawPreviewImage.src = originalImageSrc;
+                
+                const img = new Image();
+                img.onload = async function() {
+                    await detectObjects(img);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function togglePreview(view) {
+            const canvasContainer = document.getElementById('canvasContainer');
+            const rawPreviewContainer = document.getElementById('rawPreviewContainer');
+            const showResultBtn = document.getElementById('showResultBtn');
+            const showRawBtn = document.getElementById('showRawBtn');
+
+            if (view === 'result') {
+                canvasContainer.style.display = 'block';
+                rawPreviewContainer.classList.remove('show');
+                showResultBtn.classList.add('active');
+                showResultBtn.classList.remove('secondary');
+                showRawBtn.classList.remove('active');
+                showRawBtn.classList.add('secondary');
+            } else {
+                canvasContainer.style.display = 'none';
+                rawPreviewContainer.classList.add('show');
+                showResultBtn.classList.remove('active');
+                showResultBtn.classList.add('secondary');
+                showRawBtn.classList.add('active');
+                showRawBtn.classList.remove('secondary');
+            }
+        }
+
+        async function detectObjects(img) {
+            if (!model) {
+                alert('模型尚未加载完成，请稍候');
+                return;
+            }
+
+            const canvasContainer = document.getElementById('canvasContainer');
+            const detectionList = document.getElementById('detectionList');
+
+            try {
+                const predictions = await model.detect(img);
+                
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = img.width;
+                canvas.height = img.height;
+                ctx.drawImage(img, 0, 0);
+
+                const detectedVehicles = [];
+                const detectedBuildings = [];
+                const detectedOthers = [];
+
+                predictions.forEach(prediction => {
+                    const className = prediction.class.toLowerCase();
+                    const confidence = (prediction.score * 100).toFixed(1);
+                    
+                    if (VEHICLE_CLASSES.includes(className)) {
+                        detectedVehicles.push({ ...prediction, type: 'car' });
+                        ctx.strokeStyle = '#e74c3c';
+                        ctx.lineWidth = 3;
+                        ctx.strokeRect(
+                            prediction.bbox[0],
+                            prediction.bbox[1],
+                            prediction.bbox[2],
+                            prediction.bbox[3]
+                        );
+                        ctx.fillStyle = 'rgba(231, 76, 60, 0.2)';
+                        ctx.fillRect(
+                            prediction.bbox[0],
+                            prediction.bbox[1],
+                            prediction.bbox[2],
+                            prediction.bbox[3]
+                        );
+                        ctx.fillStyle = '#e74c3c';
+                        ctx.font = 'bold 14px Arial';
+                        ctx.fillText(`${className} ${confidence}%`, prediction.bbox[0], prediction.bbox[1] - 5);
+                    } else if (BUILDING_CLASSES.includes(className)) {
+                        detectedBuildings.push({ ...prediction, type: 'building' });
+                        ctx.strokeStyle = '#f1c40f';
+                        ctx.lineWidth = 3;
+                        ctx.strokeRect(
+                            prediction.bbox[0],
+                            prediction.bbox[1],
+                            prediction.bbox[2],
+                            prediction.bbox[3]
+                        );
+                        ctx.fillStyle = 'rgba(241, 196, 15, 0.2)';
+                        ctx.fillRect(
+                            prediction.bbox[0],
+                            prediction.bbox[1],
+                            prediction.bbox[2],
+                            prediction.bbox[3]
+                        );
+                        ctx.fillStyle = '#f1c40f';
+                        ctx.font = 'bold 14px Arial';
+                        ctx.fillText(`${className} ${confidence}%`, prediction.bbox[0], prediction.bbox[1] - 5);
+                    } else {
+                        detectedOthers.push({ ...prediction, type: 'other' });
+                    }
+                });
+
+                canvasContainer.innerHTML = '';
+                canvasContainer.appendChild(canvas);
+
+                let listHtml = '';
+                detectedVehicles.forEach(item => {
+                    listHtml += `
+                        <div class="detection-item">
+                            <span class="label car">🚗 ${item.class}</span>
+                            <span class="confidence">${(item.score * 100).toFixed(1)}%</span>
+                        </div>
+                    `;
+                });
+                detectedBuildings.forEach(item => {
+                    listHtml += `
+                        <div class="detection-item">
+                            <span class="label building">🏢 ${item.class}</span>
+                            <span class="confidence">${(item.score * 100).toFixed(1)}%</span>
+                        </div>
+                    `;
+                });
+                detectedOthers.forEach(item => {
+                    listHtml += `
+                        <div class="detection-item">
+                            <span class="label other">📦 ${item.class}</span>
+                            <span class="confidence">${(item.score * 100).toFixed(1)}%</span>
+                        </div>
+                    `;
+                });
+
+                if (!listHtml) {
+                    listHtml = '<p style="text-align: center; color: #999;">未识别到任何目标</p>';
+                }
+
+                detectionList.innerHTML = listHtml;
+
+            } catch (error) {
+                console.error('识别失败:', error);
+                canvasContainer.innerHTML = '<p style="text-align: center; color: #e74c3c; padding: 20px;">识别失败，请重试</p>';
+            }
+        }
+
+        function setupEventListeners() {
+            const uploadArea = document.getElementById('uploadArea');
+            const fileInput = document.getElementById('fileInput');
+            const uploadBtn = document.getElementById('uploadBtn');
+
+            uploadBtn.addEventListener('click', () => fileInput.click());
+            uploadArea.addEventListener('click', (e) => {
+                if (e.target !== uploadBtn) {
+                    fileInput.click();
+                }
+            });
+            fileInput.addEventListener('change', handleFileSelect);
+
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                handleFileSelect(e);
+            });
+        document.getElementById('showResultBtn').addEventListener('click', () => togglePreview('result'));
+            document.getElementById('showRawBtn').addEventListener('click', () => togglePreview('raw'));
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadModel();
+            setupEventListeners();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "tools-app",
+  "version": "1.0.0",
+  "description": "身份证校验、图像识别、Excel预览工具集",
+  "scripts": {
+    "dev": "python -m http.server 8000",
+    "build": "echo 'Build completed'"
+  }
+}

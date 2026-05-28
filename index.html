@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>身份证号校验</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 500px;
+            width: 100%;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        .header .national-emblem {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            width: 48px;
+            height: 48px;
+            border-radius: 8px;
+            object-fit: cover;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .input-group {
+            position: relative;
+            margin-bottom: 25px;
+        }
+
+        .input-group label {
+            display: block;
+            color: #555;
+            font-size: 14px;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 14px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 18px;
+            transition: all 0.3s ease;
+            outline: none;
+            font-family: monospace;
+            letter-spacing: 2px;
+        }
+
+        .input-group input:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.15);
+        }
+
+        .input-group input.error {
+            border-color: #e74c3c;
+        }
+
+        .input-group input.success {
+            border-color: #27ae60;
+        }
+
+        .input-group .hint {
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 14px;
+            color: #999;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .result {
+            padding: 20px;
+            border-radius: 12px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .result.show {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .result.success {
+            background: #e8f5e9;
+            border: 1px solid #c8e6c9;
+        }
+
+        .result.error {
+            background: #ffebee;
+            border: 1px solid #ffcdd2;
+        }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .result-header .icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-right: 12px;
+            font-size: 16px;
+        }
+
+        .result.success .icon {
+            background: #27ae60;
+            color: white;
+        }
+
+        .result.error .icon {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .result-header h3 {
+            font-size: 16px;
+            color: #333;
+        }
+
+        .result p {
+            color: #666;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .details {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(0, 0, 0, 0.1);
+        }
+
+        .detail-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            font-size: 14px;
+        }
+
+        .detail-item label {
+            color: #888;
+        }
+
+        .detail-item value {
+            color: #333;
+            font-weight: 500;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .validation-list {
+            margin-top: 15px;
+            padding-left: 20px;
+        }
+
+        .validation-list li {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 6px;
+        }
+
+        .validation-list li.valid {
+            color: #27ae60;
+        }
+
+        .validation-list li.invalid {
+            color: #e74c3c;
+        }
+
+        .validation-list li::marker {
+            font-size: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <img src="https://neeko-copilot.bytedance.net/api/text2image?prompt=National%20Emblem%20of%20the%20People%27s%20Republic%20of%20China%20with%20five%20stars%20on%20red%20background%20official%20government%20symbol%20high%20quality%20clear%20image&image_size=square" alt="国徽" class="national-emblem">
+            <h1>证件号码校验</h1>
+            <p>验证中华人民共和国身份证及护照号码的合法性</p>
+        </div>
+
+        <div class="input-group">
+            <label for="idCard">身份证号码</label>
+            <input type="text" id="idCard" placeholder="请输入18位身份证号" maxlength="18">
+            <span class="hint">18位</span>
+        </div>
+
+        <div class="input-group">
+            <label for="passport">护照号码</label>
+            <input type="text" id="passport" placeholder="请输入9位护照号" maxlength="9">
+            <span class="hint">9位</span>
+        </div>
+
+        <button class="btn" id="validateBtn">立即校验</button>
+
+        <div class="result" id="result">
+            <div class="result-header">
+                <div class="icon" id="resultIcon"></div>
+                <h3 id="resultTitle"></h3>
+            </div>
+            <p id="resultMessage"></p>
+            <div class="details" id="details"></div>
+        </div>
+    </div>
+
+    <script>
+        const PROVINCE_CODES = {
+            '11': '北京市', '12': '天津市', '13': '河北省', '14': '山西省', '15': '内蒙古自治区',
+            '21': '辽宁省', '22': '吉林省', '23': '黑龙江省',
+            '31': '上海市', '32': '江苏省', '33': '浙江省', '34': '安徽省', '35': '福建省', '36': '江西省', '37': '山东省',
+            '41': '河南省', '42': '湖北省', '43': '湖南省', '44': '广东省', '45': '广西壮族自治区', '46': '海南省',
+            '50': '重庆市', '51': '四川省', '52': '贵州省', '53': '云南省', '54': '西藏自治区',
+            '61': '陕西省', '62': '甘肃省', '63': '青海省', '64': '宁夏回族自治区', '65': '新疆维吾尔自治区',
+            '71': '台湾省', '81': '香港特别行政区', '82': '澳门特别行政区'
+        };
+
+        function validateIdCard(idCard) {
+            idCard = idCard.toUpperCase().trim();
+            
+            const result = {
+                valid: false,
+                message: '',
+                details: {},
+                validationSteps: []
+            };
+
+            if (idCard.length !== 18) {
+                result.message = '身份证号长度不正确，应为18位';
+                result.validationSteps.push({ text: '检查长度', valid: false, reason: `当前长度: ${idCard.length}位，应为18位` });
+                return result;
+            }
+            result.validationSteps.push({ text: '检查长度', valid: true });
+
+            const regex = /^[1-9]\d{5}(18|19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{3}[\dX]$/;
+            if (!regex.test(idCard)) {
+                result.message = '身份证号格式不正确';
+                result.validationSteps.push({ text: '检查格式', valid: false, reason: '不符合身份证号格式规范' });
+                return result;
+            }
+            result.validationSteps.push({ text: '检查格式', valid: true });
+
+            const provinceCode = idCard.substring(0, 2);
+            if (!PROVINCE_CODES[provinceCode]) {
+                result.message = '无效的行政区划代码';
+                result.validationSteps.push({ text: '检查行政区划代码', valid: false, reason: `代码 ${provinceCode} 不存在` });
+                return result;
+            }
+            result.validationSteps.push({ text: '检查行政区划代码', valid: true });
+
+            const year = parseInt(idCard.substring(6, 10));
+            const month = parseInt(idCard.substring(10, 12));
+            const day = parseInt(idCard.substring(12, 14));
+            
+            const date = new Date(year, month - 1, day);
+            if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+                result.message = '出生日期无效';
+                result.validationSteps.push({ text: '检查出生日期', valid: false, reason: `${year}年${month}月${day}日 不是有效日期` });
+                return result;
+            }
+            result.validationSteps.push({ text: '检查出生日期', valid: true });
+
+            const today = new Date();
+            const age = today.getFullYear() - year;
+            if (age < 0 || age > 150) {
+                result.message = '年龄不合理';
+                result.validationSteps.push({ text: '检查年龄合理性', valid: false, reason: `计算年龄: ${age}岁，超出合理范围` });
+                return result;
+            }
+            result.validationSteps.push({ text: '检查年龄合理性', valid: true });
+
+            const coefficients = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
+            const checkCodes = ['1', '0', 'X', '9', '8', '7', '6', '5', '4', '3', '2'];
+            
+            let sum = 0;
+            for (let i = 0; i < 17; i++) {
+                sum += parseInt(idCard[i]) * coefficients[i];
+            }
+            const remainder = sum % 11;
+            const expectedCheckCode = checkCodes[remainder];
+            const actualCheckCode = idCard[17];
+            
+            if (expectedCheckCode !== actualCheckCode) {
+                result.message = '校验码不正确';
+                result.validationSteps.push({ text: '检查校验码', valid: false, reason: `期望: ${expectedCheckCode}，实际: ${actualCheckCode}` });
+                return result;
+            }
+            result.validationSteps.push({ text: '检查校验码', valid: true });
+
+            result.valid = true;
+            result.message = '身份证号校验通过';
+            result.details = {
+                province: PROVINCE_CODES[provinceCode],
+                birthDate: `${year}年${month}月${day}日`,
+                gender: parseInt(idCard[16]) % 2 === 1 ? '男' : '女',
+                age: age
+            };
+
+            return result;
+        }
+
+        function validatePassport(passport) {
+            passport = passport.toUpperCase().trim();
+            
+            const result = {
+                valid: false,
+                message: '',
+                details: {},
+                validationSteps: [],
+                type: 'passport'
+            };
+
+            if (!passport) {
+                result.message = '请输入护照号码';
+                return result;
+            }
+
+            if (passport.length !== 9) {
+                result.message = '护照号码长度不正确，应为9位';
+                result.validationSteps.push({ text: '检查长度', valid: false, reason: `当前长度: ${passport.length}位，应为9位` });
+                return result;
+            }
+            result.validationSteps.push({ text: '检查长度', valid: true });
+
+            const regex = /^[A-Z][0-9]{8}$/;
+            if (!regex.test(passport)) {
+                result.message = '护照号码格式不正确';
+                result.validationSteps.push({ text: '检查格式', valid: false, reason: '应为1位大写字母+8位数字' });
+                return result;
+            }
+            result.validationSteps.push({ text: '检查格式', valid: true });
+
+            const firstChar = passport.charAt(0);
+            const validPrefixes = ['G', 'E', 'P', 'S', 'D', 'H', 'M', 'L'];
+            if (!validPrefixes.includes(firstChar)) {
+                result.message = '护照号码前缀不正确';
+                result.validationSteps.push({ text: '检查前缀', valid: false, reason: `前缀 ${firstChar} 不在有效范围内` });
+                return result;
+            }
+            result.validationSteps.push({ text: '检查前缀', valid: true });
+
+            result.valid = true;
+            result.message = '护照号码校验通过';
+            result.details = {
+                prefix: firstChar,
+                prefixMeaning: getPrefixMeaning(firstChar),
+                number: passport.substring(1)
+            };
+
+            return result;
+        }
+
+        function getPrefixMeaning(prefix) {
+            const meanings = {
+                'G': '普通护照',
+                'E': '电子护照',
+                'P': '公务护照',
+                'S': '外交护照',
+                'D': '外交护照(旧版)',
+                'H': '香港特别行政区护照',
+                'M': '澳门特别行政区护照',
+                'L': '旅游签证'
+            };
+            return meanings[prefix] || '未知类型';
+        }
+
+        function displayResult(validationResult) {
+            const resultDiv = document.getElementById('result');
+            const resultIcon = document.getElementById('resultIcon');
+            const resultTitle = document.getElementById('resultTitle');
+            const resultMessage = document.getElementById('resultMessage');
+            const detailsDiv = document.getElementById('details');
+
+            resultDiv.className = `result show ${validationResult.valid ? 'success' : 'error'}`;
+            
+            resultIcon.innerHTML = validationResult.valid ? '✓' : '✗';
+            resultTitle.textContent = validationResult.valid ? '校验通过' : '校验失败';
+            resultMessage.textContent = validationResult.message;
+
+            let detailsHtml = '';
+            
+            if (validationResult.valid && validationResult.details) {
+                if (validationResult.type === 'passport') {
+                    detailsHtml = `
+                        <div class="details">
+                            <div class="detail-item"><label>护照类型</label><value>${validationResult.details.prefixMeaning}</value></div>
+                            <div class="detail-item"><label>前缀代码</label><value>${validationResult.details.prefix}</value></div>
+                            <div class="detail-item"><label>序号</label><value>${validationResult.details.number}</value></div>
+                        </div>
+                    `;
+                } else {
+                    detailsHtml = `
+                        <div class="details">
+                            <div class="detail-item"><label>所属地区</label><value>${validationResult.details.province}</value></div>
+                            <div class="detail-item"><label>出生日期</label><value>${validationResult.details.birthDate}</value></div>
+                            <div class="detail-item"><label>性别</label><value>${validationResult.details.gender}</value></div>
+                            <div class="detail-item"><label>年龄</label><value>${validationResult.details.age}岁</value></div>
+                        </div>
+                    `;
+                }
+            }
+
+            detailsHtml += `
+                <div class="validation-list">
+                    ${validationResult.validationSteps.map(step => 
+                        `<li class="${step.valid ? 'valid' : 'invalid'}">
+                            ${step.text} ${step.valid ? '✓' : '✗'}${step.reason ? ` - ${step.reason}` : ''}
+                        </li>`
+                    ).join('')}
+                </div>
+            `;
+
+            detailsDiv.innerHTML = detailsHtml;
+        }
+
+        document.getElementById('validateBtn').addEventListener('click', function() {
+            const idCardInput = document.getElementById('idCard');
+            const passportInput = document.getElementById('passport');
+            const idCard = idCardInput.value;
+            const passport = passportInput.value;
+
+            idCardInput.classList.remove('success', 'error');
+            passportInput.classList.remove('success', 'error');
+
+            if (!idCard && !passport) {
+                idCardInput.classList.add('error');
+                passportInput.classList.add('error');
+                setTimeout(() => {
+                    idCardInput.classList.remove('error');
+                    passportInput.classList.remove('error');
+                }, 300);
+                return;
+            }
+
+            let result;
+            if (idCard) {
+                result = validateIdCard(idCard);
+                idCardInput.className = result.valid ? 'success' : 'error';
+                setTimeout(() => {
+                    idCardInput.classList.remove('success', 'error');
+                }, 3000);
+            } else {
+                result = validatePassport(passport);
+                passportInput.className = result.valid ? 'success' : 'error';
+                setTimeout(() => {
+                    passportInput.classList.remove('success', 'error');
+                }, 3000);
+            }
+
+            displayResult(result);
+        });
+
+        document.getElementById('idCard').addEventListener('keyup', function(e) {
+            if (e.key === 'Enter') {
+                document.getElementById('validateBtn').click();
+            }
+        });
+
+        document.getElementById('idCard').addEventListener('input', function() {
+            this.value = this.value.replace(/[^0-9Xx]/g, '').toUpperCase();
+        });
+
+        document.getElementById('passport').addEventListener('input', function() {
+            this.value = this.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        });
+
+        document.getElementById('passport').addEventListener('keyup', function(e) {
+            if (e.key === 'Enter') {
+                document.getElementById('validateBtn').click();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excel文件预览 - 多选版</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #2c3e50 0%, #3498db 50%, #2980b9 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: white;
+            font-size: 28px;
+            margin-bottom: 8px;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .header p {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 14px;
+        }
+
+        .upload-section {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            margin-bottom: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .upload-area {
+            border: 3px dashed #ddd;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #fafafa;
+        }
+
+        .upload-area:hover {
+            border-color: #3498db;
+            background: #ebf5fb;
+        }
+
+        .upload-area.dragover {
+            border-color: #3498db;
+            background: #e8f4f8;
+            transform: scale(1.02);
+        }
+
+        .upload-area .icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+            color: #3498db;
+        }
+
+        .upload-area h3 {
+            color: #333;
+            font-size: 18px;
+            margin-bottom: 8px;
+        }
+
+        .upload-area p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .upload-area input {
+            display: none;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 15px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(52, 152, 219, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn.secondary {
+            background: linear-gradient(135deg, #95a5a6 0%, #7f8c8d 100%);
+            margin-left: 10px;
+        }
+
+        .btn.clear {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+        }
+
+        .file-list {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .file-list.show {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .file-list-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .file-list-header h4 {
+            color: #333;
+            font-size: 14px;
+        }
+
+        .file-list-header .count {
+            background: #3498db;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .file-items {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .file-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 15px;
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            max-width: calc(50% - 5px);
+            min-width: 250px;
+        }
+
+        .file-item.selected {
+            border-color: #3498db;
+            background: #ebf5fb;
+        }
+
+        .file-item .icon {
+            font-size: 20px;
+        }
+
+        .file-item .info {
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .file-item .info .name {
+            font-size: 13px;
+            color: #333;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .file-item .info .size {
+            font-size: 11px;
+            color: #999;
+        }
+
+        .file-item .checkbox {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .file-item .remove {
+            color: #e74c3c;
+            cursor: pointer;
+            padding: 4px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .file-item:hover .remove {
+            opacity: 1;
+        }
+
+        .error-message {
+            background: #ffebee;
+            border: 1px solid #ffcdd2;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        .preview-section {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            display: none;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .preview-section.show {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .preview-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .preview-header h2 {
+            color: #333;
+            font-size: 20px;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .stat-item .number {
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        .stat-item .label {
+            font-size: 13px;
+        }
+
+        .file-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            overflow-x: auto;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #eee;
+            padding-top: 10px;
+        }
+
+        .file-tabs button {
+            padding: 8px 16px;
+            background: #f0f0f0;
+            border: none;
+            border-radius: 8px 8px 0 0;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+            position: relative;
+            bottom: -1px;
+        }
+
+        .file-tabs button:hover {
+            background: #e0e0e0;
+        }
+
+        .file-tabs button.active {
+            background: white;
+            border: 1px solid #eee;
+            border-bottom: 2px solid #3498db;
+            color: #3498db;
+        }
+
+        .sheet-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            overflow-x: auto;
+            padding-bottom: 10px;
+        }
+
+        .sheet-tabs button {
+            padding: 8px 16px;
+            background: #f0f0f0;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+        }
+
+        .sheet-tabs button:hover {
+            background: #e0e0e0;
+        }
+
+        .sheet-tabs button.active {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+            color: white;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            max-height: 500px;
+            overflow-y: auto;
+            border-radius: 12px;
+            border: 1px solid #e0e0e0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #333;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+
+        tr:hover {
+            background: #f5f5f5;
+        }
+
+        tr.header-row {
+            background: #e8f4f8;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .empty-state .icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+
+        .loading .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        .loading p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Excel文件预览</h1>
+            <p>支持多选上传，一次预览多个Excel文件内容</p>
+        </div>
+
+        <div class="upload-section">
+            <div class="upload-area" id="uploadArea">
+                <div class="icon">📁</div>
+                <h3>点击或拖拽上传Excel文件</h3>
+                <p>支持 .xlsx、.xls、.csv 格式，可多选</p>
+                <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" multiple>
+                <button class="btn" id="uploadBtn">选择文件</button>
+                <button class="btn secondary" id="previewBtn" disabled>预览文件</button>
+                <button class="btn clear" id="clearBtn" disabled>清空列表</button>
+            </div>
+
+            <div class="file-list" id="fileList">
+                <div class="file-list-header">
+                    <h4>已选择的文件</h4>
+                    <span class="count" id="fileCount">0 个文件</span>
+                </div>
+                <div class="file-items" id="fileItems"></div>
+            </div>
+
+            <div class="error-message" id="errorMessage"></div>
+        </div>
+
+        <div class="preview-section" id="previewSection">
+            <div class="preview-header">
+                <h2>📋 文件内容预览</h2>
+                <div class="stats">
+                    <div class="stat-item">
+                        <span class="number" id="totalRows">0</span>
+                        <span class="label">总记录数</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="number" id="totalCols">0</span>
+                        <span class="label">列数</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="number" id="totalSheets">0</span>
+                        <span class="label">工作表数</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="file-tabs" id="fileTabs"></div>
+            <div class="sheet-tabs" id="sheetTabs"></div>
+
+            <div class="table-container" id="tableContainer">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>正在加载数据...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let workbooks = [];
+        let currentFileIndex = 0;
+        let currentSheetIndex = 0;
+
+        function handleFileSelect(event) {
+            const files = event.target.files || event.dataTransfer?.files;
+            if (!files || files.length === 0) return;
+
+            const errorMessage = document.getElementById('errorMessage');
+            errorMessage.classList.remove('show');
+
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const fileName = file.name.toLowerCase();
+                
+                if (!fileName.endsWith('.xlsx') && !fileName.endsWith('.xls') && !fileName.endsWith('.csv')) {
+                    errorMessage.textContent = `❌ "${file.name}" 不是有效的Excel文件`;
+                    errorMessage.classList.add('show');
+                    continue;
+                }
+
+                if (file.size > 20 * 1024 * 1024) {
+                    errorMessage.textContent = `❌ "${file.name}" 超过最大限制（20MB）`;
+                    errorMessage.classList.add('show');
+                    continue;
+                }
+
+                const existingIndex = workbooks.findIndex(w => w.name === file.name);
+                if (existingIndex >= 0) {
+                    workbooks[existingIndex] = { name: file.name, size: file.size, file: file, workbook: null };
+                } else {
+                    workbooks.push({ name: file.name, size: file.size, file: file, workbook: null });
+                }
+            }
+
+            updateFileList();
+        }
+
+        function updateFileList() {
+            const fileList = document.getElementById('fileList');
+            const fileItems = document.getElementById('fileItems');
+            const fileCount = document.getElementById('fileCount');
+            const previewBtn = document.getElementById('previewBtn');
+            const clearBtn = document.getElementById('clearBtn');
+
+            if (workbooks.length === 0) {
+                fileList.classList.remove('show');
+                previewBtn.disabled = true;
+                clearBtn.disabled = true;
+                return;
+            }
+
+            fileList.classList.add('show');
+            fileCount.textContent = `${workbooks.length} 个文件`;
+            previewBtn.disabled = false;
+            clearBtn.disabled = false;
+
+            fileItems.innerHTML = workbooks.map((item, index) => `
+                <div class="file-item ${index === currentFileIndex ? 'selected' : ''}">
+                    <input type="checkbox" class="checkbox" checked onclick="toggleFileSelection(${index})">
+                    <span class="icon">📄</span>
+                    <div class="info">
+                        <div class="name">${item.name}</div>
+                        <div class="size">${formatFileSize(item.size)}</div>
+                    </div>
+                    <span class="remove" onclick="removeFile(${index})">✕</span>
+                </div>
+            `).join('');
+        }
+
+        function toggleFileSelection(index) {
+            const checkbox = document.querySelector(`.file-item:nth-child(${index + 1}) .checkbox`);
+            const isChecked = checkbox.checked;
+            
+            if (!isChecked) {
+                const checkedCount = document.querySelectorAll('.file-item .checkbox:checked').length;
+                if (checkedCount === 0) {
+                    checkbox.checked = true;
+                    return;
+                }
+            }
+            
+            updatePreviewBtn();
+        }
+
+        function updatePreviewBtn() {
+            const previewBtn = document.getElementById('previewBtn');
+            const checkedCount = document.querySelectorAll('.file-item .checkbox:checked').length;
+            previewBtn.disabled = checkedCount === 0;
+        }
+
+        function removeFile(index) {
+            workbooks.splice(index, 1);
+            
+            if (currentFileIndex >= workbooks.length) {
+                currentFileIndex = Math.max(0, workbooks.length - 1);
+            }
+            
+            updateFileList();
+        }
+
+        function clearFiles() {
+            workbooks = [];
+            currentFileIndex = 0;
+            currentSheetIndex = 0;
+            document.getElementById('previewSection').classList.remove('show');
+            updateFileList();
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+
+        async function previewFiles() {
+            const previewSection = document.getElementById('previewSection');
+            previewSection.classList.add('show');
+
+            const checkedIndices = [];
+            document.querySelectorAll('.file-item .checkbox:checked').forEach((checkbox, index) => {
+                if (checkbox.checked) {
+                    checkedIndices.push(index);
+                }
+            });
+
+            currentFileIndex = checkedIndices[0];
+            await loadAndShowFile(currentFileIndex);
+        }
+
+        async function loadAndShowFile(fileIndex) {
+            const fileTabs = document.getElementById('fileTabs');
+            const tableContainer = document.getElementById('tableContainer');
+
+            fileTabs.innerHTML = workbooks.map((item, index) => 
+                `<button ${index === fileIndex ? 'class="active"' : ''} onclick="switchFile(${index})">${item.name}</button>`
+            ).join('');
+
+            tableContainer.innerHTML = `
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>正在加载数据...</p>
+                </div>
+            `;
+
+            const workbookData = workbooks[fileIndex];
+            
+            if (!workbookData.workbook) {
+                try {
+                    const reader = new FileReader();
+                    await new Promise((resolve, reject) => {
+                        reader.onload = (e) => {
+                            try {
+                                const data = new Uint8Array(e.target.result);
+                                workbookData.workbook = XLSX.read(data, { type: 'array' });
+                                resolve();
+                            } catch (error) {
+                                reject(error);
+                            }
+                        };
+                        reader.onerror = reject;
+                        reader.readAsArrayBuffer(workbookData.file);
+                    });
+                } catch (error) {
+                    tableContainer.innerHTML = `<p style="text-align: center; color: #e74c3c; padding: 20px;">读取文件失败</p>`;
+                    return;
+                }
+            }
+
+            currentSheetIndex = 0;
+            showSheet(fileIndex, 0);
+        }
+
+        function switchFile(fileIndex) {
+            currentFileIndex = fileIndex;
+            loadAndShowFile(fileIndex);
+            
+            document.querySelectorAll('.file-item').forEach((item, index) => {
+                item.classList.toggle('selected', index === fileIndex);
+            });
+        }
+
+        function showSheet(fileIndex, sheetIndex) {
+            const workbook = workbooks[fileIndex].workbook;
+            const tableContainer = document.getElementById('tableContainer');
+            const totalRows = document.getElementById('totalRows');
+            const totalCols = document.getElementById('totalCols');
+            const totalSheets = document.getElementById('totalSheets');
+            const sheetTabs = document.getElementById('sheetTabs');
+
+            currentSheetIndex = sheetIndex;
+
+            const sheetNames = workbook.SheetNames;
+            totalSheets.textContent = sheetNames.length;
+
+            sheetTabs.innerHTML = sheetNames.map((name, index) => 
+                `<button ${index === sheetIndex ? 'class="active"' : ''} onclick="showSheet(${fileIndex}, ${index})">${name}</button>`
+            ).join('');
+
+            const worksheet = workbook.Sheets[sheetNames[sheetIndex]];
+            const range = XLSX.utils.decode_range(worksheet['!ref'] || 'A1:A1');
+            const numRows = range.e.r - range.s.r + 1;
+            const numCols = range.e.c - range.s.c + 1;
+
+            totalRows.textContent = numRows;
+            totalCols.textContent = numCols;
+
+            const data = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: false });
+
+            if (!data || data.length === 0) {
+                tableContainer.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">📭</div>
+                        <p>该工作表为空</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '<table><thead><tr>';
+            html += '<th style="width: 60px;">行号</th>';
+            for (let i = 0; i < numCols; i++) {
+                html += `<th>${getColumnLetter(i + 1)}</th>`;
+            }
+            html += '</tr></thead><tbody>';
+
+            data.forEach((row, rowIndex) => {
+                const excelRowNum = rowIndex + 1;
+                html += `<tr ${rowIndex === 0 ? 'class="header-row"' : ''}><td>${excelRowNum}</td>`;
+                
+                for (let colIndex = 0; colIndex < numCols; colIndex++) {
+                    const cellValue = row[colIndex];
+                    let displayValue = formatCellValue(cellValue);
+                    
+                    html += `<td>${displayValue}</td>`;
+                }
+                html += '</tr>';
+            });
+
+            html += '</tbody></table>';
+            tableContainer.innerHTML = html;
+        }
+
+        function getColumnLetter(colIndex) {
+            let letter = '';
+            let num = colIndex;
+            
+            while (num > 0) {
+                const remainder = (num - 1) % 26;
+                letter = String.fromCharCode(65 + remainder) + letter;
+                num = Math.floor((num - 1) / 26);
+            }
+            
+            return letter;
+        }
+
+        function formatCellValue(cellValue) {
+            if (cellValue === null || cellValue === undefined || cellValue === '') {
+                return '';
+            }
+            
+            if (typeof cellValue === 'number') {
+                return cellValue.toString();
+            }
+            
+            if (cellValue instanceof Date) {
+                const year = cellValue.getFullYear();
+                const month = String(cellValue.getMonth() + 1).padStart(2, '0');
+                const day = String(cellValue.getDate()).padStart(2, '0');
+                const hours = String(cellValue.getHours()).padStart(2, '0');
+                const minutes = String(cellValue.getMinutes()).padStart(2, '0');
+                const seconds = String(cellValue.getSeconds()).padStart(2, '0');
+                
+                if (hours === '00' && minutes === '00' && seconds === '00') {
+                    return `${year}/${month}/${day}`;
+                }
+                return `${year}/${month}/${day} ${hours}:${minutes}:${seconds}`;
+            }
+            
+            return String(cellValue);
+        }
+
+        function setupEventListeners() {
+            const uploadArea = document.getElementById('uploadArea');
+            const fileInput = document.getElementById('fileInput');
+            const uploadBtn = document.getElementById('uploadBtn');
+            const previewBtn = document.getElementById('previewBtn');
+            const clearBtn = document.getElementById('clearBtn');
+
+            uploadBtn.addEventListener('click', () => fileInput.click());
+            uploadArea.addEventListener('click', (e) => {
+                if (e.target !== uploadBtn && e.target !== previewBtn && e.target !== clearBtn) {
+                    fileInput.click();
+                }
+            });
+            fileInput.addEventListener('change', handleFileSelect);
+            previewBtn.addEventListener('click', previewFiles);
+            clearBtn.addEventListener('click', clearFiles);
+
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                handleFileSelect(e);
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', setupEventListeners);
+    </script>
+</body>
+</html>
